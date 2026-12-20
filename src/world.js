@@ -167,9 +167,11 @@ export function layoutSeats(coach) {
         if (s.col < half) z = -1.02 + s.col * 0.52;
         else z = 0.5 + (s.col - half) * 0.52;
         const y = FLOOR + 0.46;
+        const side = z < 0 ? 1 : -1;
         out.push({
           seat: s, x, y, z,
-          eye: { x: x + 0.12, y: FLOOR + 0.78, z: z + (z < 0 ? 0.16 : -0.16) },
+          eye: { x: x + 0.25, y: FLOOR + 1.52, z: z + side * 0.52 },
+          look: { x: x - 1.5, y: FLOOR + 0.45, z: z - side * 0.1 },
           deck: deck.id, kind: 'recliner',
         });
       });
@@ -182,7 +184,8 @@ export function layoutSeats(coach) {
         const z = s.col === 0 ? -0.62 : s.col === 1 ? 0.06 : 0.78;
         out.push({
           seat: s, x, y: deckY, z,
-          eye: { x: x - 0.2, y: deckY + 0.5, z: z },
+          eye: { x: x + 0.2, y: deckY + 0.85, z: z + (z < 0 ? 0.55 : -0.55) },
+          look: { x: x - 1.6, y: deckY + 0.35, z: z },
           deck: deck.id, kind: 'berth',
         });
       });
@@ -194,7 +197,8 @@ export function layoutSeats(coach) {
         const z = s.col === 0 ? -0.62 : 0.62;
         out.push({
           seat: s, x, y: FLOOR + 0.12, z,
-          eye: { x: x - 0.25, y: FLOOR + 0.62, z: z * 0.7 },
+          eye: { x: x + 0.3, y: FLOOR + 1.6, z: z * 0.55 },
+          look: { x: x - 1.5, y: FLOOR + 0.5, z: z * 0.9 },
           deck: deck.id, kind: 'suite',
         });
       });
@@ -279,6 +283,8 @@ class CoachMesh {
     );
     roof.position.set(-0.1, 3.4, 0);
     roof.castShadow = true;
+    roof.material.side = THREE.DoubleSide;
+    if (roof.material.isMeshStandardMaterial) roof.material.color.set('#e8e2d6');
     shell.add(roof);
 
     const ac = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.22, 1.5), dark());
@@ -447,8 +453,8 @@ class CoachMesh {
     floor.position.set(-0.2, FLOOR - 0.04, 0);
     inside.add(floor);
 
-    const ceilMat = new THREE.MeshStandardMaterial({ color: 0xcfc6b6, roughness: 0.9 });
-    const ceil = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.06, 2.35), ceilMat);
+    const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf2ebdc, roughness: 1, emissive: 0x3a3020, emissiveIntensity: 0.6 });
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.06, 2.5), ceilMat);
     ceil.position.set(-0.2, ROOF - 0.06, 0);
     inside.add(ceil);
 
@@ -483,17 +489,20 @@ class CoachMesh {
     inside.add(driver);
 
     // downlights
-    const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffd9a0, emissiveIntensity: 1.4 });
+    const lightMat = new THREE.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffd9a0, emissiveIntensity: 1.6 });
     for (let i = 0; i < 5; i++) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.18), lightMat);
-      l.position.set(-5 + i * 2.4, ROOF - 0.1, 0);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.22), lightMat);
+      l.position.set(-5 + i * 2.4, ROOF - 0.09, 0);
       inside.add(l);
     }
 
     // ambient warm light inside
-    const cabinLight = new THREE.PointLight(0xffd9a8, 14, 13, 2);
-    cabinLight.position.set(0, ROOF - 0.5, 0);
+    const cabinLight = new THREE.PointLight(0xffd9a8, 26, 16, 2);
+    cabinLight.position.set(1.2, ROOF - 0.45, 0);
     this.rollGroup.add(cabinLight);
+    const cabinLight2 = new THREE.PointLight(0xffcf9a, 20, 14, 2);
+    cabinLight2.position.set(-4.2, ROOF - 0.45, 0);
+    this.rollGroup.add(cabinLight2);
 
     // interior surfaces share the roof-cutting plane
     inside.traverse((o) => {
@@ -508,19 +517,19 @@ class CoachMesh {
     const n = layout.length;
     const cushionGeo = new THREE.BoxGeometry(0.5, 0.14, 0.56);
     const backGeo = new THREE.BoxGeometry(0.5, 0.66, 0.12);
-    const stripGeo = new THREE.BoxGeometry(0.055, 0.06, 0.5);
+    const stripGeo = new THREE.BoxGeometry(0.05, 0.04, 0.34);
     const bedGeo = new THREE.BoxGeometry(1.82, 0.16, 0.78);
     const pillowGeo = new THREE.BoxGeometry(0.42, 0.13, 0.5);
     const tileGeo = new THREE.PlaneGeometry(0.46, 0.5);
 
     const fabric = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.9 });
     const stripMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, emissive: 0x3cf08f, emissiveIntensity: 1.5, roughness: 0.5,
+      color: 0xffffff, emissive: 0x3cf08f, emissiveIntensity: 0.85, roughness: 0.5,
     });
     const bedMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb8, roughness: 0.85 });
     const pillowMat = new THREE.MeshStandardMaterial({ color: 0xf0e9dc, roughness: 0.9 });
     const tileMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.12, side: THREE.DoubleSide,
+      color: 0xffffff, roughness: 0.55, emissiveIntensity: 0, side: THREE.DoubleSide,
     });
 
     this.cushions = new THREE.InstancedMesh(cushionGeo, fabric, n);
@@ -599,6 +608,10 @@ class CoachMesh {
     this.pillows.instanceMatrix.needsUpdate = true;
     this.tiles.instanceMatrix.needsUpdate = true;
 
+    [this.cushions, this.backs, this.strips, this.beds, this.pillows].forEach((mesh) => {
+      mesh.material.clippingPlanes = [this.clip];
+      mesh.material.clipShadows = true;
+    });
     this.rollGroup.add(this.cushions, this.backs, this.strips, this.beds, this.pillows, this.tiles);
     this.seatMesh = this.cushions;
     this.tileMesh = this.tiles;
@@ -662,8 +675,7 @@ class CoachMesh {
       const st = state.get(item.seat.id) || 'free';
       const c = st === 'booked' ? SEAT_COLORS.booked : st === 'pick' ? SEAT_COLORS.pick : SEAT_COLORS.free;
       this.strips.setColorAt(i, color.set(c));
-      const tile = new THREE.Color(c);
-      this.tiles.setColorAt(i, tile.multiplyScalar(0.75));
+      this.tiles.setColorAt(i, color.set(c));
     });
     if (this.strips.instanceColor) this.strips.instanceColor.needsUpdate = true;
     if (this.tiles.instanceColor) this.tiles.instanceColor.needsUpdate = true;
@@ -850,9 +862,15 @@ export class World {
   stageCamera(stage) {
     const portrait = this.camera.aspect < 0.95;
     const base = {
-      showroom: { x: 16.5, y: 5.2, z: 20.5, tx: 0.6, ty: 2.4, tz: 0, fov: portrait ? 42 : 30 },
-      checkout: { x: 17.5, y: 4.9, z: 18.0, tx: 3.4, ty: 2.0, tz: 0, fov: portrait ? 44 : 31 },
-      ticket: { x: 19, y: 7.2, z: 24, tx: 2.0, ty: 1.8, tz: 0, fov: portrait ? 44 : 32 },
+      showroom: portrait
+        ? { x: 19, y: 7.0, z: 26, tx: 0.5, ty: 2.6, tz: 0, fov: 56 }
+        : { x: 16.5, y: 5.2, z: 20.5, tx: 0.6, ty: 2.4, tz: 0, fov: 30 },
+      checkout: portrait
+        ? { x: 19, y: 6.4, z: 24, tx: 3.0, ty: 2.2, tz: 0, fov: 58 }
+        : { x: 17.5, y: 4.9, z: 18.0, tx: 3.4, ty: 2.0, tz: 0, fov: 31 },
+      ticket: portrait
+        ? { x: 20, y: 8.0, z: 26, tx: 2.0, ty: 2.0, tz: 0, fov: 58 }
+        : { x: 19, y: 7.2, z: 24, tx: 2.0, ty: 1.8, tz: 0, fov: 32 },
       top: { x: 0, y: portrait ? 28 : 20, z: 0.02, tx: 0, ty: 1.2, tz: 0, fov: portrait ? 34 : 36 },
     }[stage];
     return base;
@@ -976,7 +994,7 @@ export class World {
     const portrait = this.camera.aspect < 0.95;
     this.camTween({ x: 9.0, y: 2.4, z: 7.2, tx: 3.6, ty: 2.2, tz: 1.2, fov: 34 }, 1.5, () => {
       this.camTween({ x: 3.65, y: 2.3, z: 1.9, tx: 3.4, ty: 2.2, tz: 0.3, fov: 48 }, 1.2, () => {
-        this.camTween({ x: 2.2, y: 2.45, z: 0.0, tx: -1.6, ty: 2.3, tz: 0.0, fov: portrait ? 70 : 64 }, 1.9, () => {
+        this.camTween({ x: 2.2, y: 2.5, z: 0.0, tx: -1.6, ty: 2.35, tz: 0.0, fov: portrait ? 64 : 60 }, 1.9, () => {
           this.stage = 'cabin';
           this.aisleX = 2.2;
           coach.setDoor(false);
@@ -1003,7 +1021,7 @@ export class World {
     this.view = 'walk';
     this.stage = 'cabin';
     const portrait = this.camera.aspect < 0.95;
-    this.camTween({ x: this.aisleX, y: 2.45, z: 0.0, tx: this.aisleX - 3.2, ty: 2.3, tz: 0, fov: portrait ? 70 : 64 }, 1.0);
+    this.camTween({ x: this.aisleX, y: 2.5, z: 0.0, tx: this.aisleX - 3.2, ty: 2.35, tz: 0, fov: portrait ? 64 : 60 }, 1.0);
     for (const c of this.coaches) {
       c.clip.constant = 100;
       c.tiles.visible = false;
@@ -1023,14 +1041,13 @@ export class World {
     if (!item) return;
     this.stage = 'seat';
     const e = item.eye;
+    const l = item.look;
     this.camTween({
-      x: e.x + (item.kind === 'recliner' ? 0.55 : 0.9),
-      y: e.y + 0.1,
-      z: e.z + (item.z < 0 ? 0.3 : -0.3),
-      tx: e.x, ty: e.y - 0.05, tz: e.z,
-      fov: 60,
-    }, 1.5);
-    this.aisleX = e.x + 0.9;
+      x: e.x, y: e.y, z: e.z,
+      tx: l.x, ty: l.y, tz: l.z,
+      fov: 62,
+    }, 1.6);
+    this.aisleX = Math.min(e.x + 1.0, 5.2);
   }
 
   walkTo(x) {
