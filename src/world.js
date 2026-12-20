@@ -170,8 +170,8 @@ export function layoutSeats(coach) {
         const side = z < 0 ? 1 : -1;
         out.push({
           seat: s, x, y, z,
-          eye: { x: x + 0.25, y: FLOOR + 1.52, z: z + side * 0.52 },
-          look: { x: x - 1.5, y: FLOOR + 0.45, z: z - side * 0.1 },
+          eye: { x: x + 1.15, y: FLOOR + 1.32, z: z * 0.22 },
+          look: { x: x - 0.1, y: FLOOR + 0.42, z: z },
           deck: deck.id, kind: 'recliner',
         });
       });
@@ -184,8 +184,8 @@ export function layoutSeats(coach) {
         const z = s.col === 0 ? -0.62 : s.col === 1 ? 0.06 : 0.78;
         out.push({
           seat: s, x, y: deckY, z,
-          eye: { x: x + 0.2, y: deckY + 0.85, z: z + (z < 0 ? 0.55 : -0.55) },
-          look: { x: x - 1.6, y: deckY + 0.35, z: z },
+          eye: { x: x + 1.15, y: deckY + 0.9, z: z * 0.22 },
+          look: { x: x - 0.1, y: deckY + 0.3, z: z },
           deck: deck.id, kind: 'berth',
         });
       });
@@ -197,8 +197,8 @@ export function layoutSeats(coach) {
         const z = s.col === 0 ? -0.62 : 0.62;
         out.push({
           seat: s, x, y: FLOOR + 0.12, z,
-          eye: { x: x + 0.3, y: FLOOR + 1.6, z: z * 0.55 },
-          look: { x: x - 1.5, y: FLOOR + 0.5, z: z * 0.9 },
+          eye: { x: x + 1.15, y: FLOOR + 1.4, z: z * 0.2 },
+          look: { x: x - 0.1, y: FLOOR + 0.45, z: z * 0.9 },
           deck: deck.id, kind: 'suite',
         });
       });
