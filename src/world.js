@@ -544,6 +544,24 @@ class CoachMesh {
     this.tiles.visible = false;
     this.tiles.renderOrder = 2;
 
+    // amber glow that marks the seats a scroll step is revealing
+    this.glow = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.5, 0.56),
+      new THREE.MeshBasicMaterial({
+        color: 0xffc457, transparent: true, opacity: 0.62,
+        side: THREE.DoubleSide, depthWrite: false,
+      }),
+      14,
+    );
+    this.glow.renderOrder = 3;
+    this.glow.frustumCulled = false;
+    this.glow.material.clippingPlanes = [this.clip];
+    this.glowHidden = new THREE.Matrix4().compose(
+      new THREE.Vector3(0, -60, 0), new THREE.Quaternion(), new THREE.Vector3(0.001, 0.001, 0.001),
+    );
+    for (let i = 0; i < 14; i++) this.glow.setMatrixAt(i, this.glowHidden);
+    this.glow.instanceMatrix.needsUpdate = true;
+
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
@@ -612,7 +630,7 @@ class CoachMesh {
       mesh.material.clippingPlanes = [this.clip];
       mesh.material.clipShadows = true;
     });
-    this.rollGroup.add(this.cushions, this.backs, this.strips, this.beds, this.pillows, this.tiles);
+    this.rollGroup.add(this.cushions, this.backs, this.strips, this.beds, this.pillows, this.tiles, this.glow);
     this.seatMesh = this.cushions;
     this.tileMesh = this.tiles;
   }
@@ -666,6 +684,36 @@ class CoachMesh {
       this.letterItems.push(letterGroup);
     });
     this.letters.rotation.y = 0.2;
+  }
+
+  setHighlight(ids = []) {
+    const want = new Set(ids);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const p = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    let k = 0;
+    this.layout.forEach((item) => {
+      if (!want.has(item.seat.id) || k >= 14) return;
+      const isRecliner = item.kind === 'recliner';
+      p.set(item.x, item.y + (isRecliner ? 0.17 : 0.32), item.z);
+      q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+      sc.set(isRecliner ? 1.15 : 3.4, 1.15, 1);
+      m.compose(p, q, sc);
+      this.glow.setMatrixAt(k++, m);
+    });
+    for (let i = k; i < 14; i++) this.glow.setMatrixAt(i, this.glowHidden);
+    this.glow.instanceMatrix.needsUpdate = true;
+    this.glow.visible = k > 0;
+  }
+
+  applyDeckVisibility(deck) {
+    const def = this.def.decks.find((d) => d.id === deck);
+    const berthDeck = def ? def.type === 'berth' : false;
+    this.beds.visible = berthDeck;
+    this.pillows.visible = berthDeck;
+    this.cushions.visible = !berthDeck;
+    this.backs.visible = !berthDeck;
   }
 
   setSeatStates(state) {
@@ -886,6 +934,8 @@ export class World {
     const clipY = stage === 'top' ? (this.deck === 'upper' ? 3.06 : 2.42) : 100;
     for (const c of this.coaches) c.clip.constant = clipY;
     for (const c of this.coaches) {
+      if (stage !== 'cabin' && stage !== 'seat') c.setHighlight([]);
+      c.applyDeckVisibility(this.deck);
       c.tiles.visible = stage === 'top';
       if (stage === 'showroom' || stage === 'entering') c.showLetters(stage === 'showroom');
     }
@@ -992,18 +1042,75 @@ export class World {
     this.stage = 'entering';
     coach.setDoor(true);
     const portrait = this.camera.aspect < 0.95;
-    this.camTween({ x: 9.0, y: 2.4, z: 7.2, tx: 3.6, ty: 2.2, tz: 1.2, fov: 34 }, 1.5, () => {
-      this.camTween({ x: 3.65, y: 2.3, z: 1.9, tx: 3.4, ty: 2.2, tz: 0.3, fov: 48 }, 1.2, () => {
-        this.camTween({ x: 2.2, y: 2.5, z: 0.0, tx: -1.6, ty: 2.35, tz: 0.0, fov: portrait ? 64 : 60 }, 1.9, () => {
+    const doorX = 3.65;
+    const doorZ = W / 2 - 0.03;
+    // walk up to the coach, stop square in front of its own door
+    this.camTween({ x: doorX + 5.2, y: 2.2, z: doorZ + 5.4, tx: doorX, ty: 1.95, tz: doorZ - 0.2, fov: 40 }, 1.9, () => {
+      this.camTween({ x: doorX + 0.85, y: 1.95, z: doorZ + 1.75, tx: doorX - 0.25, ty: 1.88, tz: 0.85, fov: 56 }, 1.5, () => {
+        // step in through the open doorway
+        this.camTween({ x: doorX + 0.1, y: 2.3, z: 0.55, tx: doorX - 2.0, ty: 2.14, tz: 0.02, fov: portrait ? 70 : 64 }, 1.4, () => {
           this.stage = 'cabin';
-          this.aisleX = 2.2;
+          this.view = 'walk';
           coach.setDoor(false);
           this.look.yaw = 0;
           this.look.pitch = 0;
+          coach.applyDeckVisibility(this.deck);
+          this.buildAisle();
+          this.goAisleStep(0, false);
           this.opts.onEntered?.();
         });
       });
     });
+  }
+
+  buildAisle() {
+    const coach = this.coaches[this.current];
+    const rows = new Map();
+    coach.layout.forEach((item) => {
+      if (item.deck !== this.deck) return;
+      if (!rows.has(item.seat.row)) rows.set(item.seat.row, { row: item.seat.row, x: item.x, left: [], right: [] });
+      const g = rows.get(item.seat.row);
+      (item.z < 0 ? g.left : g.right).push(item.seat.id);
+    });
+    this.aisleRows = [...rows.values()].sort((a, b) => a.row - b.row);
+    return this.aisleRows;
+  }
+
+  goAisleStep(step, instant = false) {
+    const coach = this.coaches[this.current];
+    if (!this.aisleRows || !this.aisleRows.length) this.buildAisle();
+    const total = this.aisleRows.length * 2;
+    if (!total) return;
+    this.aisleStep = clamp(step, 0, total - 1);
+    const row = this.aisleRows[Math.floor(this.aisleStep / 2)];
+    const side = this.aisleStep % 2;          // 0 = left (window side), 1 = right
+    const dz = side === 0 ? -1 : 1;
+    const portrait = this.camera.aspect < 0.95;
+    this.stage = 'cabin';
+    this.view = 'walk';
+    this.aisleX = row.x;
+    this.camTween({
+      x: row.x + 0.95,
+      y: FLOOR + 1.58,
+      z: dz * 0.1,
+      tx: row.x - 0.35,
+      ty: FLOOR + 0.52,
+      tz: dz * 0.95,
+      fov: portrait ? 76 : 68,
+    }, instant ? 0 : 0.6);
+    coach.setHighlight(side === 0 ? row.left : row.right);
+    this.opts.onRow?.({
+      row: row.row + 1,
+      side: side === 0 ? 'left' : 'right',
+      index: this.aisleStep,
+      total,
+      seats: side === 0 ? row.left : row.right,
+    });
+  }
+
+  scrollAisle(dir) {
+    if (this.stage !== 'cabin') return;
+    this.goAisleStep((this.aisleStep || 0) + dir);
   }
 
   exitCoach() {
@@ -1020,16 +1127,19 @@ export class World {
   walkView() {
     this.view = 'walk';
     this.stage = 'cabin';
-    const portrait = this.camera.aspect < 0.95;
-    this.camTween({ x: this.aisleX, y: 2.5, z: 0.0, tx: this.aisleX - 3.2, ty: 2.35, tz: 0, fov: portrait ? 64 : 60 }, 1.0);
     for (const c of this.coaches) {
       c.clip.constant = 100;
       c.tiles.visible = false;
     }
+    this.buildAisle();
+    this.goAisleStep(this.aisleStep || 0, false);
   }
 
   setDeck(deck) {
     this.deck = deck;
+    for (const c of this.coaches) c.applyDeckVisibility(deck);
+    this.buildAisle();
+    if (this.stage === 'cabin') this.goAisleStep(0, false);
     if (this.stage === 'top') {
       for (const c of this.coaches) c.clip.constant = deck === 'upper' ? 3.06 : 2.42;
     }
@@ -1040,6 +1150,7 @@ export class World {
     const item = coach.layoutById.get(seatId);
     if (!item) return;
     this.stage = 'seat';
+    coach.setHighlight([seatId]);
     const e = item.eye;
     const l = item.look;
     this.camTween({
@@ -1076,6 +1187,7 @@ export class World {
       this.look.lastY = e.clientY;
       this.look.moved = 0;
       this.look.startX = e.clientX;
+      this.look.startY = e.clientY;
       el.setPointerCapture(e.pointerId);
     });
 
@@ -1098,8 +1210,11 @@ export class World {
       const wasDragging = this.look.dragging;
       this.look.dragging = false;
       const dx = e.clientX - (this.look.startX || e.clientX);
+      const dy = e.clientY - (this.look.startY || e.clientY);
       if (wasDragging && Math.abs(dx) > 60 && this.stage === 'showroom' && !this.moving) {
         this.opts.onSwipe?.(dx < 0 ? 1 : -1);
+      } else if (wasDragging && this.stage === 'cabin' && Math.abs(dy) > 46 && Math.abs(dy) > Math.abs(dx)) {
+        this.scrollAisle(dy < 0 ? 1 : -1);
       } else if (wasDragging && this.look.moved < 8) {
         this.pick(e);
       }
@@ -1114,8 +1229,10 @@ export class World {
         this.opts.onSwipe?.(e.deltaY > 0 ? 1 : -1);
       } else if (this.stage === 'cabin') {
         e.preventDefault();
-        this.walkTo(this.aisleX + e.deltaY * 0.004);
-        this.opts.onWalk?.(this.aisleX);
+        const now = performance.now();
+        if (this.lastStep && now - this.lastStep < 280) return;
+        this.lastStep = now;
+        this.scrollAisle(e.deltaY > 0 ? 1 : -1);
       }
     }, { passive: false });
   }

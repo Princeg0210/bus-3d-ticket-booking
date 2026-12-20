@@ -64,6 +64,7 @@ export default function App() {
   const [payStep, setPayStep] = useState(0);
   const [pnrCode, setPnrCode] = useState('');
   const [aisle, setAisle] = useState(3.2);
+  const [rowInfo, setRowInfo] = useState(null);
 
   const coach = COACHES[coachIndex];
   const route = ROUTES[routeIndex];
@@ -110,6 +111,7 @@ export default function App() {
         onSwipe: (dir) => changeCoach(dir),
         onSeatClick: (id) => handleSeatClick(id),
         onWalk: (x) => setAisle(x),
+        onRow: (info) => setRowInfo(info),
       });
       worldRef.current = world;
       window.__world = world;
@@ -163,6 +165,17 @@ export default function App() {
         setSelected([id]); setActiveSeat(id); setStage('seat');
         world.enterCoach();
         setTimeout(() => world.focusSeat(id), 3600);
+      }
+      if (st === 'aisle') {
+        setStage('cabin'); setView('walk');
+        world.buildAisle();
+        world.goAisleStep(Number(q.get('row') || 0), true);
+      }
+      if (st === 'door') {
+        setStage('cabin');
+        world.stage = 'entering';
+        world.coaches[world.current].setDoor(true);
+        world.camTween({ x: 4.5, y: 1.95, z: 3.0, tx: 3.4, ty: 1.88, tz: 0.85, fov: 56 }, 0);
       }
       if (st === 'checkout') { setSelected(q.get('seat') ? [q.get('seat')] : ['U12']); setStage('checkout'); world.applyStage('checkout'); }
       if (st === 'ticket') { setSelected(['U12']); setPnrCode(makePnr()); setStage('ticket'); world.applyStage('ticket'); }
@@ -361,17 +374,24 @@ export default function App() {
 
       {inCoach && view === 'walk' && stage === 'cabin' && (
         <>
-          <div className="hint-pill">DRAG TO LOOK AROUND · THIS IS YOUR VIEW</div>
+          <div className="hint-pill">SCROLL OR SWIPE TO WALK THE AISLE · TAP A SEAT TO SIT IN IT</div>
           <div className="walk-tray glass">
-            <span className="mono label">AISLE</span>
-            <input
-              className="slider"
-              type="range" min="-5.4" max="5.2" step="0.05"
-              value={aisle}
-              onChange={(e) => { const v = Number(e.target.value); setAisle(v); worldRef.current?.walkTo(v); }}
-            />
-            <span className="mono sub">front</span>
-            <button className="pill light" onClick={toTop}>Lift the roof</button>
+            <div className="row-readout">
+              <span className="mono label">{rowInfo ? `ROW ${rowInfo.row}` : 'AISLE'}</span>
+              <span className={`side-chip ${rowInfo?.side || 'left'}`}>
+                {rowInfo ? `${rowInfo.side === 'left' ? 'LEFT' : 'RIGHT'} SEATS` : 'START'}
+              </span>
+            </div>
+            <div className="row-dots">
+              {rowInfo && Array.from({ length: Math.ceil(rowInfo.total / 2) }).map((_, i) => (
+                <i key={i} className={i === Math.floor(rowInfo.index / 2) ? 'on' : ''} />
+              ))}
+            </div>
+            <div className="row-nav">
+              <button className="pill light tiny" onClick={() => worldRef.current?.scrollAisle(-1)}>↑ up</button>
+              <button className="pill light tiny" onClick={() => worldRef.current?.scrollAisle(1)}>↓ down</button>
+              <button className="pill light" onClick={toTop}>Lift the roof</button>
+            </div>
           </div>
         </>
       )}
