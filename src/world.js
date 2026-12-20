@@ -56,7 +56,7 @@ function liveryTexture(coach) {
   g.fillStyle = 'rgba(255,255,255,0.94)';
   g.font = '400 96px Anton, Impact, sans-serif';
   g.textBaseline = 'middle';
-  const label = 'DHAMTARI ROADWAYS';
+  const label = 'JAIPUR ROADWAYS';
   const lw = g.measureText(label).width;
   const x0 = 560;
   g.fillText(label, x0, 128);
@@ -619,6 +619,16 @@ class CoachMesh {
       q.identity();
     });
 
+    // remember per-seat strip matrices so a deck can hide the other deck's strips
+    this.stripMatrices = [];
+    this.berthSeatIdx = [];
+    for (let i = 0; i < n; i++) {
+      const mm = new THREE.Matrix4();
+      this.strips.getMatrixAt(i, mm);
+      this.stripMatrices.push(mm);
+      if (layout[i].kind !== 'recliner') this.berthSeatIdx.push(i);
+    }
+
     this.cushions.instanceMatrix.needsUpdate = true;
     this.backs.instanceMatrix.needsUpdate = true;
     this.strips.instanceMatrix.needsUpdate = true;
@@ -714,6 +724,14 @@ class CoachMesh {
     this.pillows.visible = berthDeck;
     this.cushions.visible = !berthDeck;
     this.backs.visible = !berthDeck;
+    if (!this.stripMatrices) return;
+    const hide = new THREE.Matrix4().compose(
+      new THREE.Vector3(0, -60, 0), new THREE.Quaternion(), new THREE.Vector3(0.001, 0.001, 0.001),
+    );
+    this.berthSeatIdx.forEach((i) => {
+      this.strips.setMatrixAt(i, berthDeck ? this.stripMatrices[i] : hide);
+    });
+    this.strips.instanceMatrix.needsUpdate = true;
   }
 
   setSeatStates(state) {
@@ -1090,13 +1108,13 @@ export class World {
     this.view = 'walk';
     this.aisleX = row.x;
     this.camTween({
-      x: row.x + 0.95,
-      y: FLOOR + 1.58,
-      z: dz * 0.1,
-      tx: row.x - 0.35,
-      ty: FLOOR + 0.52,
-      tz: dz * 0.95,
-      fov: portrait ? 76 : 68,
+      x: row.x + 1.9,
+      y: FLOOR + 1.5,
+      z: dz * 0.22,
+      tx: row.x - 0.7,
+      ty: FLOOR + 0.3,
+      tz: dz * 0.62,
+      fov: portrait ? 74 : 66,
     }, instant ? 0 : 0.6);
     coach.setHighlight(side === 0 ? row.left : row.right);
     this.opts.onRow?.({

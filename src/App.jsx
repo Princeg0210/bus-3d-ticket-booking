@@ -32,7 +32,7 @@ function LogoMark({ small }) {
 function Wordmark() {
   return (
     <span className="wordmark">
-      <span>DHAMTARI</span>
+      <span>JAIPUR</span>
       <span>ROADWAYS</span>
     </span>
   );
@@ -922,7 +922,7 @@ function Paying({ step }) {
 function Ticket({ coach, route, night, selectedSeats, boardIdx, dropIdx, passengers, total, pnr, onAgain }) {
   const [qr, setQr] = useState('');
   useEffect(() => {
-    QRCode.toDataURL(`DHAMTARI ROADWAYS|${pnr}|${coach.name}|${selectedSeats.map((s) => s.id).join(',')}`, {
+    QRCode.toDataURL(`JAIPUR ROADWAYS|${pnr}|${coach.name}|${selectedSeats.map((s) => s.id).join(',')}`, {
       margin: 1, width: 240, color: { dark: '#15130f', light: '#f6f2ea' },
     }).then(setQr).catch(() => {});
   }, [pnr, coach, selectedSeats]);
@@ -942,7 +942,7 @@ function Ticket({ coach, route, night, selectedSeats, boardIdx, dropIdx, passeng
     const [dh, dm] = coach.departs.split(':').map(Number);
     const [ah, am] = coach.arrives.split(':').map(Number);
     const ics = [
-      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dhamtari Roadways//EN', 'BEGIN:VEVENT',
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Jaipur Roadways//EN', 'BEGIN:VEVENT',
       `UID:${pnr}@dhamtariroadways`, `DTSTAMP:${stamp(0, 0)}`,
       `DTSTART:${stamp(dh, dm)}`, `DTEND:${stamp(ah, am, 1)}`,
       `SUMMARY:${coach.name} · ${route.from} → ${route.to}`,

@@ -1,4 +1,4 @@
-# Dhamtari Roadways — book your overnight coach in 3D
+# Jaipur Roadways — book your overnight coach in 3D
 
 A one-page 3D bus-ticket booking site, recreated from the build notes in
 [alagappan567/bus-3d-ticket-booking-website-showcase](https://github.com/alagappan567/bus-3d-ticket-booking-website-showcase)
