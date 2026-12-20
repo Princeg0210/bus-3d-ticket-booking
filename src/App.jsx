@@ -116,6 +116,7 @@ export default function App() {
       worldRef.current = world;
       window.__world = world;
       window.__reveal?.();
+      setTimeout(() => applyDeepLink(), 120);
     })();
     const started = performance.now();
     const reveal = () => {
@@ -147,7 +148,7 @@ export default function App() {
   }, [route]);
 
   // deep links for testing: ?stage=top&coach=orion&seat=U12
-  useEffect(() => {
+  function applyDeepLink() {
     const q = new URLSearchParams(window.location.search);
     const world = worldRef.current;
     if (!world || !q.get('stage')) return;
@@ -180,8 +181,9 @@ export default function App() {
       if (st === 'checkout') { setSelected(q.get('seat') ? [q.get('seat')] : ['U12']); setStage('checkout'); world.applyStage('checkout'); }
       if (st === 'ticket') { setSelected(['U12']); setPnrCode(makePnr()); setStage('ticket'); world.applyStage('ticket'); }
     }, 900);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { applyDeepLink(); }, []);
 
   useEffect(() => {
     if (stage === 'showroom') worldRef.current?.exitCoach();
