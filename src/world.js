@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Text } from 'troika-three-text';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import gsap from 'gsap';
 import { COACHES, ROUTES, SEAT_COLORS, seatMapFor } from './data.js';
 
@@ -244,6 +245,7 @@ class CoachMesh {
   buildShell(route) {
     const t = this.def.theme;
     const shell = new THREE.Group();
+    this.shellGroup = shell;
     this.rollGroup.add(shell);
 
     const paint = () => this.mat({ color: t.bg2, metalness: 0.3, roughness: 0.38 });
@@ -446,6 +448,7 @@ class CoachMesh {
   buildInterior() {
     const t = this.def.theme;
     const inside = new THREE.Group();
+    this.interiorGroup = inside;
     this.rollGroup.add(inside);
 
     const floorMat = new THREE.MeshStandardMaterial({ color: 0x8d7452, roughness: 0.85 });
@@ -696,6 +699,31 @@ class CoachMesh {
     this.letters.rotation.y = 0.2;
   }
 
+  // Real coach body (licensed GLB). Shown in the showroom; the hand-built cabin
+  // takes over the moment the camera walks up to the door.
+  setModel(root) {
+    this.model = root;
+    root.visible = this.stage !== 'cabin';
+    this.group.add(root);
+    this.applyModelVisibility();
+  }
+
+  applyModelVisibility() {
+    const show = !!this.model && this.outsideOnly;
+    if (!this.model) return;
+    this.model.visible = show;
+    if (this.shellGroup) this.shellGroup.visible = !show;
+    if (this.interiorGroup) this.interiorGroup.visible = !show;
+    // hand-built cabin fittings (seats, berths, state strips) belong to the inside only
+    const parts = [this.cushions, this.backs, this.strips, this.beds, this.pillows, this.tiles, this.glow];
+    if (show) {
+      parts.forEach((m) => { if (m) m.visible = false; });
+    } else {
+      this.applyDeckVisibility(this.deck || 'lower');
+      if (this.tiles) this.tiles.visible = false;
+    }
+  }
+
   setHighlight(ids = []) {
     const want = new Set(ids);
     const m = new THREE.Matrix4();
@@ -803,7 +831,8 @@ export class World {
 
     this.route = ROUTES[0];
     this.coaches = COACHES.map((def, i) => new CoachMesh(def, this.route, i));
-    this.coaches.forEach((c) => this.scene.add(c.group));
+    this.coaches.forEach((c) => { c.outsideOnly = true; this.scene.add(c.group); });
+    this.loadCoachModel().catch(() => { /* fall back to the hand-built body */ });
     this.coaches[2].group.visible = true;
     this.current = 2;
     this.coaches[2].showLetters(true);
@@ -953,6 +982,8 @@ export class World {
     for (const c of this.coaches) c.clip.constant = clipY;
     for (const c of this.coaches) {
       if (stage !== 'cabin' && stage !== 'seat') c.setHighlight([]);
+      c.outsideOnly = stage === 'showroom' || stage === 'checkout' || stage === 'ticket';
+      c.applyModelVisibility();
       c.applyDeckVisibility(this.deck);
       c.tiles.visible = stage === 'top';
       if (stage === 'showroom' || stage === 'entering') c.showLetters(stage === 'showroom');
@@ -999,6 +1030,38 @@ export class World {
     this.camera.updateProjectionMatrix();
     this.target.set(s.tx, s.ty, s.tz);
     this.camera.lookAt(this.target);
+  }
+
+  async loadCoachModel() {
+    const loader = new GLTFLoader();
+    const url = `${import.meta.env.BASE_URL}models/bus.glb`;
+    const gltf = await loader.loadAsync(url);
+    const src = gltf.scene;
+    // the model is ~157 units long on Z, 50 wide on X, 49 tall; squash it onto our coach box
+    const scale = { x: (W - 0.1) / 50.06, y: (ROOF - 0.02) / 48.81, z: (L + 0.2) / 157.46 };
+    this.coaches.forEach((c) => {
+      const root = src.clone(true);
+      root.scale.set(scale.x, scale.y, scale.z);
+      root.rotation.y = Math.PI / 2;          // model length runs on Z; our coach runs on X
+      root.position.set(-0.1, 0, 0);
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.receiveShadow = false;
+        if (o.material) {
+          o.material = o.material.clone();
+          o.material.clippingPlanes = [c.clip];
+          o.material.clipShadows = true;
+          o.material.side = THREE.FrontSide;
+          // paint the licensed body in this coach's livery colour
+          const base = o.material.color ? o.material.color.clone() : new THREE.Color(1, 1, 1);
+          o.material.color = base.multiply(new THREE.Color(c.def.theme.bg2));
+          o.material.metalness = 0.25;
+          o.material.roughness = 0.45;
+        }
+      });
+      c.setModel(root);
+    });
   }
 
   setCoach(index, dir = 1) {
@@ -1065,6 +1128,9 @@ export class World {
     // walk up to the coach, stop square in front of its own door
     this.camTween({ x: doorX + 5.2, y: 2.2, z: doorZ + 5.4, tx: doorX, ty: 1.95, tz: doorZ - 0.2, fov: 40 }, 1.9, () => {
       this.camTween({ x: doorX + 0.85, y: 1.95, z: doorZ + 1.75, tx: doorX - 0.25, ty: 1.88, tz: 0.85, fov: 56 }, 1.5, () => {
+        // hand over from the licensed body to the hand-built cabin, right at the door
+        coach.outsideOnly = false;
+        coach.applyModelVisibility();
         // step in through the open doorway
         this.camTween({ x: doorX + 0.1, y: 2.3, z: 0.55, tx: doorX - 2.0, ty: 2.14, tz: 0.02, fov: portrait ? 70 : 64 }, 1.4, () => {
           this.stage = 'cabin';

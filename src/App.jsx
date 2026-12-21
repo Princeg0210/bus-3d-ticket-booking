@@ -356,6 +356,10 @@ export default function App() {
         />
       )}
 
+      <div className="credits">
+        3D coach: “Bus” by Poly by Google, CC BY 3.0, via poly.pizza
+      </div>
+
       {showroomVisible && (
         <>
           <div className="drag-hint">DRAG · SCROLL · SWIPE <span className="rule" /></div>
